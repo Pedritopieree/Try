@@ -26,6 +26,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          mkdir -p jni
           gh repo clone topjohnwu/zygisk-module-sample /tmp/zygisk-sample -- --depth 1
           cp /tmp/zygisk-sample/module/jni/zygisk.hpp jni/zygisk.hpp
           gh repo clone jmpews/Dobby jni/dobby -- --depth 1
@@ -33,8 +34,27 @@ jobs:
 
       - name: Compile HookBridge.dex & generate dex_bytes.h
         run: |
-          mkdir -p build/java
-          javac --release 11 -cp "$ANDROID_HOME/platforms/android-34/android.jar" -d build/java java/com/mod/zygisk/HookBridge.java
+          mkdir -p src_java/com/mod/zygisk build/java
+          cat << 'EOF' > src_java/com/mod/zygisk/HookBridge.java
+          package com.mod.zygisk;
+          public class HookBridge {
+              public static boolean retTrue(Object thiz, Object[] args)  { return true; }
+              public static boolean retFalse(Object thiz, Object[] args) { return false; }
+              public static int ret120Int(Object thiz, Object[] args)    { return 120; }
+              public static int ret144Int(Object thiz, Object[] args)    { return 144; }
+              public static int ret60Int(Object thiz, Object[] args)     { return 60; }
+              public static int ret35Int(Object thiz, Object[] args)     { return 35; }
+              public static int ret21Int(Object thiz, Object[] args)     { return 21; }
+              public static int ret4Int(Object thiz, Object[] args)      { return 4; }
+              public static int ret2Int(Object thiz, Object[] args)      { return 2; }
+              public static float ret120Float(Object thiz, Object[] args){ return 120.0f; }
+              public static float ret35Float(Object thiz, Object[] args) { return 35.0f; }
+              public static long ret120Nanos(Object thiz, Object[] args) { return 8333333L; }
+              public static Object retNull(Object thiz, Object[] args)   { return null; }
+              public static String retMemcParam(Object thiz, Object[] args) { return "1:0:0:60:144"; }
+          }
+          EOF
+          javac --release 11 -cp "$ANDROID_HOME/platforms/android-34/android.jar" -d build/java src_java/com/mod/zygisk/HookBridge.java
           "$ANDROID_HOME/build-tools/34.0.0/d8" --output build/java build/java/com/mod/zygisk/HookBridge.class
           python3 -c '
           data = open("build/java/classes.dex", "rb").read()
