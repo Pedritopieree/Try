@@ -22,15 +22,24 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11579264"
 
-      - name: Download dependencies via gh
+      - name: Download dependencies (zygisk, Dobby, prebuilt LSPlant)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          mkdir -p jni
+          mkdir -p jni/lsplant_prebuilt/include jni/lsplant_prebuilt/arm64-v8a
           gh repo clone topjohnwu/zygisk-module-sample /tmp/zygisk-sample -- --depth 1
           cp /tmp/zygisk-sample/module/jni/zygisk.hpp jni/zygisk.hpp
           gh repo clone jmpews/Dobby jni/dobby -- --depth 1
-          gh repo clone LSPosed/LSPlant jni/lsplant -- --depth 1
+
+          python3 -c '
+          import urllib.request, zipfile
+          url = "https://maven.org"
+          urllib.request.urlretrieve(url, "/tmp/lsplant.aar")
+          with zipfile.ZipFile("/tmp/lsplant.aar", "r") as z:
+              z.extractall("/tmp/lsplant_extracted")
+          '
+          cp -r /tmp/lsplant_extracted/prefab/modules/lsplant/include/* jni/lsplant_prebuilt/include/
+          cp /tmp/lsplant_extracted/prefab/modules/lsplant/libs/android.arm64-v8a/liblsplant.a jni/lsplant_prebuilt/arm64-v8a/
 
       - name: Compile HookBridge.dex & generate dex_bytes.h
         run: |
