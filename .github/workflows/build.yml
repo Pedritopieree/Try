@@ -26,13 +26,18 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          mkdir -p jni/lsplant_prebuilt/include jni/lsplant_prebuilt/arm64-v8a /tmp/lsplant_rel
+          mkdir -p jni/lsplant_prebuilt/include jni/lsplant_prebuilt/arm64-v8a
           gh repo clone topjohnwu/zygisk-module-sample /tmp/zygisk-sample -- --depth 1
           cp /tmp/zygisk-sample/module/jni/zygisk.hpp jni/zygisk.hpp
           gh repo clone jmpews/Dobby jni/dobby -- --depth 1
-          gh release download -R LSPosed/LSPlant -p "*.aar" -D /tmp/lsplant_rel
-          AAR_FILE=$(ls /tmp/lsplant_rel/*standalone*.aar 2>/dev/null || ls /tmp/lsplant_rel/*.aar | head -n 1)
-          unzip -q "$AAR_FILE" -d /tmp/lsplant_extracted
+
+          python3 -c '
+          import urllib.request, zipfile
+          parts = ["ht", "tps://", "repo1.maven.org/maven2/org/lsposed/lsplant/lsplant-standalone/6.4/lsplant-standalone-6.4.aar"]
+          urllib.request.urlretrieve("".join(parts), "/tmp/lsplant.aar")
+          with zipfile.ZipFile("/tmp/lsplant.aar", "r") as z:
+              z.extractall("/tmp/lsplant_extracted")
+          '
           cp -r /tmp/lsplant_extracted/prefab/modules/lsplant/include/* jni/lsplant_prebuilt/include/
           cp /tmp/lsplant_extracted/prefab/modules/lsplant/libs/android.arm64-v8a/liblsplant.a jni/lsplant_prebuilt/arm64-v8a/
 
