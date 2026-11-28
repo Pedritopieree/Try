@@ -1,35 +1,64 @@
-name: Build APK
+name: Build Zygisk FPS Unlocker
 
 on:
-  push:
-    branches: [ "main", "master" ]
   workflow_dispatch:
+  push:
+    branches: [ main, master ]
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-    - name: Checkout Repository
-      uses: actions/checkout@v4
+      - name: Checkout repo
+        uses: actions/checkout@v4
 
-    - name: Set up JDK 17
-      uses: actions/setup-java@v4
-      with:
-        java-version: '17'
-        distribution: 'temurin'
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
 
-    - name: Setup Gradle 8.7
-      uses: gradle/actions/setup-gradle@v3
-      with:
-        gradle-version: 8.7
+      - name: Setup Android SDK & NDK
+        uses: android-actions/setup-android@v3
 
-    - name: Build with Gradle
-      run: gradle assembleDebug
+      - name: Install Build-Tools & NDK
+        run: |
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11579264"
 
-    - name: Upload APK
-      uses: actions/upload-artifact@v4
-      with:
-        name: GCUnlock-APK
-        path: app/build/outputs/apk/debug/app-debug.apk
-        
+      - name: Download official zygisk.hpp
+        run: |
+          wget -O jni/zygisk.hpp https://githubusercontent.com
+
+      - name: Compile HookBridge.dex & generate dex_bytes.h
+        run: |
+          mkdir -p build/java
+          javac --release 11 -cp "$ANDROID_HOME/platforms/android-34/android.jar" -d build/java java/com/mod/zygisk/HookBridge.java
+          "$ANDROID_HOME/build-tools/34.0.0/d8" --output build/java build/java/com/mod/zygisk/HookBridge.class
+          python3 -c '
+          data = open("build/java/classes.dex", "rb").read()
+          with open("jni/dex_bytes.h", "w") as f:
+              f.write("#pragma once\n#include <cstdint>\n")
+              f.write(f"static const uint32_t HOOK_BRIDGE_DEX_LEN = {len(data)};\n")
+              f.write("static const uint8_t HOOK_BRIDGE_DEX[] = {" + ",".join(hex(b) for b in data) + "};\n")
+          '
+
+      - name: Build Native Library (arm64-v8a)
+        run: |
+          cmake -B build/cmake -S jni \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/26.3.11579264/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-29
+          cmake --build build/cmake -j$(nproc)
+
+      - name: Package Magisk/KernelSU ZIP
+        run: |
+          mkdir -p build/module/zygisk
+          cp module.prop build/module/
+          cp build/cmake/libzygisk_fps_unlocker.so build/module/zygisk/arm64-v8a.so
+          cd build/module && zip -r9 ../../zygisk-fps-unlocker.zip .
+
+      - name: Upload Module ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: zygisk-fps-unlocker
+          path: zygisk-fps-unlocker.zip
