@@ -22,9 +22,11 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" "ndk;26.3.11579264"
 
-      - name: Download official zygisk.hpp
+            - name: Download official zygisk.hpp
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          git clone --depth 1 https://github.com /tmp/zygisk-sample
+          gh repo clone topjohnwu/zygisk-module-sample /tmp/zygisk-sample -- --depth 1
           cp /tmp/zygisk-sample/module/jni/zygisk.hpp jni/zygisk.hpp
 
       - name: Compile HookBridge.dex & generate dex_bytes.h
