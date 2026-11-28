@@ -38,8 +38,8 @@ jobs:
           with zipfile.ZipFile("/tmp/lsplant.aar", "r") as z:
               z.extractall("/tmp/lsplant_extracted")
           '
-          cp -r /tmp/lsplant_extracted/prefab/modules/lsplant/include/* jni/lsplant_prebuilt/include/
-          cp /tmp/lsplant_extracted/prefab/modules/lsplant/libs/android.arm64-v8a/liblsplant.a jni/lsplant_prebuilt/arm64-v8a/
+          cp "$(find /tmp/lsplant_extracted -name 'lsplant.hpp' | head -n 1)" jni/lsplant_prebuilt/include/
+          cp "$(find /tmp/lsplant_extracted -path '*arm64-v8a*' -name 'liblsplant.a' | head -n 1)" jni/lsplant_prebuilt/arm64-v8a/
 
       - name: Compile HookBridge.dex & generate dex_bytes.h
         run: |
